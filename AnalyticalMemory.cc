@@ -137,7 +137,7 @@ void AnalyticalMemory::issue(
       exit(1);
     }
     int pim_channel_id = wlhd->pim_channel_id;
-    int queue_idx = num_devices * device_id + pim_channel_id;
+    size_t queue_idx = pim_queue_index(device_id, pim_channel_id);
     if (pim_ongoing_transaction[queue_idx]) {
       PendingMemoryRequest pmr(tensor_size, wlhd);
       pim_pending_requests[queue_idx].push_back(pmr);
@@ -207,7 +207,7 @@ void AnalyticalMemory::call(EventType type, CallData* data) {
   // PIM operation
   if (pim_enabled) {
     int pim_channel_id = wlhd->pim_channel_id;
-    int queue_idx = num_devices * device_id + pim_channel_id;
+    size_t queue_idx = pim_queue_index(device_id, pim_channel_id);
     if (!pim_pending_requests[queue_idx].empty()) {
       PendingMemoryRequest pmr = pim_pending_requests[queue_idx].front();
       pim_pending_requests[queue_idx].pop_front();
@@ -266,6 +266,23 @@ void AnalyticalMemory::call(EventType type, CallData* data) {
       }
     }
   }
+}
+
+// The constructor lays PIM queues out [device][channel]: pim_channels queues
+// for each of the num_devices devices. issue() and call() must agree on it.
+size_t AnalyticalMemory::pim_queue_index(
+    uint32_t device_id, uint32_t pim_channel_id) const {
+  size_t queue_idx =
+      static_cast<size_t>(device_id) * pim_channels + pim_channel_id;
+  if (device_id >= num_devices || pim_channel_id >= pim_channels ||
+      queue_idx >= pim_pending_requests.size()) {
+    cerr << "Invalid PIM queue: device " << device_id << ", channel "
+         << pim_channel_id << " (num_devices " << num_devices
+         << ", pim_channels " << pim_channels << ", "
+         << pim_pending_requests.size() << " queues)" << endl;
+    exit(1);
+  }
+  return queue_idx;
 }
 
 uint64_t AnalyticalMemory::get_mem_runtime(uint64_t tensor_size) {

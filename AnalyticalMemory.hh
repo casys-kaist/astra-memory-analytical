@@ -72,6 +72,7 @@ class AnalyticalMemory : public AstraSim::AstraMemoryAPI, public AstraSim::Calla
   // pim implementation
   std::vector<bool> pim_ongoing_transaction;
   std::vector<std::deque<PendingMemoryRequest>> pim_pending_requests;
+  size_t pim_queue_index(uint32_t device_id, uint32_t pim_channel_id) const;
 };
 } // namespace Analytical
 
